@@ -1,0 +1,10 @@
+{
+  "languageMode": "nonstrict",
+  "aliases": {
+    "features": "./src/features",
+    "framework": "./src/framework",
+    "elements": "./src/framework/studio_elements",
+    "pkg": "./src/framework/packages",
+    "lune": "~/.lune/.typedefs/0.10.5/"
+  }
+}

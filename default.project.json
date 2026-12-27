@@ -1,0 +1,10 @@
+{
+  "name": "Properto",
+  "globIgnorePaths": ["**/*.toml", "**/*.json", "**/*.md", "**/*.d.luau", "**/LICENSE", "**/.state"],
+  "tree": {
+    "$className": "DataModel",
+    "ServerStorage": {
+      "Properto": { "$path": "src" }
+    }
+  }
+}

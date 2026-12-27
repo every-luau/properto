@@ -1,0 +1,7 @@
+# Made by `embr run setup` and the build.
+/src/framework/
+/dist/
+.larvae/
+.luau-lsp/
+/sourcemap.json
+*.rbxm

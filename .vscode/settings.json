@@ -1,0 +1,12 @@
+{
+  "luau-lsp.require.mode": "rojo",
+  "luau-lsp.fflags.enableNewSolver": true,
+  "luau-lsp.sourcemap.enabled": true,
+  "luau-lsp.sourcemap.rojoProjectFile": "default.project.json",
+  "luau-lsp.types.robloxSecurityLevel": "PluginSecurity",
+  "luau-lsp.ignoreGlobs": ["**/packages/**", "**/studio_elements/**", "**/framework/**", "dist/**"],
+  "[luau]": {
+    "editor.defaultFormatter": "AndrewBordis.larvae",
+    "editor.formatOnSave": true
+  }
+}

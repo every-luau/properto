@@ -1,0 +1,27 @@
+[indices]
+wally = "https://github.com/UpliftGames/wally-index"
+pesde = "https://github.com/pesde-pkg/index"
+ember = "https://github.com/ember-luau/index"
+
+[tools]
+larvae = "larvae-luau/larvae@0.9.0"
+rojo = "rojo-rbx/rojo@7.8.1"
+lune = "lune-org/lune@0.10.5"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.69.0"
+
+[config]
+aliases = false
+roblox-packages-out = "src/packages"
+
+[scripts]
+setup = "embr install && lune run lune/framework"
+framework = "lune run lune/framework"
+prebuild = "lune run lune/framework && lune run lune/clean && larvae process"
+build = "rojo build plugin.project.json -o Properto.rbxm"
+predev = "embr run prebuild"
+dev = ["larvae process --watch", "rojo build --watch plugin.project.json --plugin Properto.rbxm"]
+studio = "embr build && rojo build plugin.project.json --plugin Properto.rbxm"
+fmt = "larvae fmt src/init.server.luau src/features"
+lint = "larvae lint src/init.server.luau src/features"
+typecheck = "lune run lune/typecheck"
+verify = "larvae fmt --check src/init.server.luau src/features && embr run lint && embr run typecheck"

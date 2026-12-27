@@ -1,0 +1,45 @@
+# See https://larvae-luau.github.io/docs. `larvae process` writes dist/.
+
+input = "src"
+output = "dist"
+target = "roblox-string"
+exclude = ["**/*.d.luau", "**/*.spec.luau"]
+
+[rojo]
+project = "default.project.json"
+
+[rules]
+make_assignment_local = true
+
+[fmt]
+include = ["src/init.server.luau", "src/features/**"]
+if_expression = { expand = "when-large", width = 60, style = "leading", placement = "same-line", indent = 1 }
+recommended = true
+column_width = 120
+indent_type = "tabs"
+indent_width = 4
+quote_style = "auto-prefer-double"
+call_parentheses = "always"
+space_after_function_names = "never"
+magic_trailing_comma = false
+space_inside_braces = true
+trailing_comma = true
+block_newline_gaps = "never"
+require_binding = "const"
+prefer_const = { enabled = true, mutated_tables_stay_local = true }
+function_call = { expand = "when-needed", style = "hug-last", indent = 1 }
+function_declaration = { expand = "when-needed", indent = 1 }
+table_types = { enabled = true, width = 60, separator = "comma" }
+final_newline = true
+sort_requires = { enabled = true, grouping = "by-kind" }
+
+[lint]
+include = ["src/init.server.luau", "src/features/**"]
+recommended = true
+std = "roblox"
+
+[lint.rules]
+mixed_table = "allow"
+global_usage = "deny"
+ignored_pcall_result = "deny"
+unscoped_variables = "deny"
