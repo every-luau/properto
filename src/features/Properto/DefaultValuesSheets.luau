@@ -45,6 +45,8 @@ const COMMON = {
 }
 const LIST_HINT = "What you insert, with Studio or with Explora, starts with these values. Copies keep their own."
 
+const recents = PluginFramework.Recents.create("recent_defaults", 4)
+
 --[ INTERNAL ]--
 
 const function Column(order: number, children: { any })
@@ -292,8 +294,8 @@ function DefaultValuesSheets.create(get_first: () -> Instance?): { any }
 	end)
 
 	fluid.effect(function()
-		if DefaultValuesSheets.choosing() and #fluid.untrack(classes) == 0 then
-			classes(PluginFramework.getClassOptions(COMMON, "Common"))
+		if DefaultValuesSheets.choosing() then
+			classes(recents.arrange(PluginFramework.getClassOptions(COMMON, "Common")))
 		end
 	end)
 
@@ -316,6 +318,7 @@ function DefaultValuesSheets.create(get_first: () -> Instance?): { any }
 			Placeholder = "The default values of...",
 			EmptyText = "No such class",
 			Activated = function(class_name)
+				recents.add(class_name)
 				DefaultValuesSheets.editing(class_name)
 			end,
 			Dismissed = function()

@@ -342,7 +342,7 @@ function PropertoSheets.create(get_first: () -> Instance?): { any }
 			open = PropertoSheets.configuring,
 			pages = {
 				{
-					title = "Properties",
+					title = "Display",
 					description = "What the list shows and how colors are written",
 					icon = "three-sliders-horizontal",
 					properties = get_settings,

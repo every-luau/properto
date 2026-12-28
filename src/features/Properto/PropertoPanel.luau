@@ -46,6 +46,8 @@ const COPY_ICON = "two-stacked-squares"
 const PASTE_ICON = { Image = "rbxasset://studio_svg_textures/Shared/Clipboard/Dark/Standard/Paste.png", Tinted = true }
 const MIXED_ICON = "four-squares-diamond-grid"
 
+const recent_classes = PluginFramework.Recents.create("recent_classes", 4)
+
 --[ INTERNAL ]--
 
 const function describe(instances: { Instance }): string
@@ -274,13 +276,16 @@ function PropertoPanel.render(self: any)
 	const function open_classes()
 		const first = selected()[1]
 		if first then
-			classes(PluginFramework.getClassOptions(Traits.get_similar(first.ClassName), "Similar"))
+			classes(
+				recent_classes.arrange(PluginFramework.getClassOptions(Traits.get_similar(first.ClassName), "Similar"))
+			)
 			classes_open(true)
 		end
 	end
 
 	const function convert(class_name: string)
 		const instances = fluid.untrack(selected)
+		recent_classes.add(class_name)
 		Undo.run(`Change class to {class_name}`, function()
 			const converted, problems = Traits.convert(instances, class_name)
 			Selection:Set(converted)
