@@ -1,7 +1,5 @@
 --!strict
 
-const UserInputService = game:GetService("UserInputService")
-
 const Elements = require("@elements") :: any
 const InstanceTabs = require("@features/Properto/InstanceTabs")
 const PluginFramework = require("@framework")
@@ -33,20 +31,33 @@ const PropertoPanel = {
 
 --[ CONSTANTS ]--
 
-const PADDING = 6
-const SEARCH_HEIGHT = 32
+const TOOLBAR_HEIGHT = 32
 
 --[ INTERNAL ]--
 
-const function is_control_down(): boolean
-	return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+const function describe(instances: { Instance }): string
+	if #instances == 0 then
+		return "Nothing selected"
+	end
+
+	const class_name = instances[1].ClassName
+	if #instances == 1 then
+		return class_name
+	end
+
+	for _, instance in instances do
+		if instance.ClassName ~= class_name then
+			return `{#instances} instances`
+		end
+	end
+
+	return `{#instances} x {class_name}`
 end
 
 --[ PANEL ]--
 
 function PropertoPanel.render(self: any)
 	const search = fluid.source("")
-	local search_box: TextBox? = nil
 
 	const listed = fluid.derive(function(): { Instance }
 		return if self.is_open() then self.selected() else {}
@@ -64,12 +75,6 @@ function PropertoPanel.render(self: any)
 		return if instance then { instance } else listed()
 	end)
 
-	const bind_keys = Elements.useKeys(function(key)
-		if key == Enum.KeyCode.K and is_control_down() and search_box then
-			search_box:CaptureFocus()
-		end
-	end)
-
 	const properties = PluginFramework.useInstanceProperties(selected, { UndoName = "Change property" })
 	const tags = PluginFramework.useInstanceTags(selected, { UndoName = "Change tags" })
 	const attributes = PluginFramework.useInstanceAttributes(selected, {
@@ -78,46 +83,60 @@ function PropertoPanel.render(self: any)
 		EnumsChanged = self.enums,
 	})
 
+	const function get_top(): number
+		return TOOLBAR_HEIGHT + if #listed() > 1 then InstanceTabs.height else 0
+	end
+
 	const function has_selection(): boolean
 		return #selected() > 0
 	end
 
 	return {
-		bind_keys,
-		InstanceTabs({
-			Instances = listed,
-			Focused = focused,
-			Changed = self.focused,
-		}),
-		create("Frame")({
-			Name = "Search",
-			Position = UDim2.fromOffset(0, InstanceTabs.height),
-			Size = UDim2.new(1, 0, 0, SEARCH_HEIGHT),
-			BackgroundTransparency = 1,
-			Elements.Input({
-				Position = UDim2.fromOffset(PADDING, PADDING),
-				Size = UDim2.new(1, -PADDING * 2, 1, -PADDING),
-				Icon = "magnifying-glass",
-				Placeholder = "Search properties",
-				Clearable = true,
-				Value = search,
-				Changed = search,
-				Ref = function(box)
-					search_box = box
-				end,
-				Trailing = Elements.Badge({
-					LayoutOrder = 100,
-					Text = "Ctrl K",
-					Visible = function()
-						return search() == ""
+		Elements.Toolbar(
+			{
+				Elements.Input(
+					{
+						LayoutOrder = 1,
+						Size = UDim2.fromOffset(0, 24),
+						Icon = "magnifying-glass",
+						Placeholder = "Search, modified, >10...",
+						Clearable = true,
+						Value = search,
+						Changed = search,
+						create("UIFlexItem")({ FlexMode = Enum.UIFlexMode.Fill }),
+					} :: any
+				),
+				Elements.Label({
+					LayoutOrder = 2,
+					Text = function()
+						return describe(selected())
 					end,
+					TextColor = "Muted",
 				}),
+			} :: any
+		),
+		create("Frame")({
+			Name = "Instances",
+			Position = UDim2.fromOffset(0, TOOLBAR_HEIGHT),
+			Size = UDim2.new(1, 0, 0, InstanceTabs.height),
+			BackgroundTransparency = 1,
+			Visible = function()
+				return #listed() > 1
+			end,
+			InstanceTabs({
+				Instances = listed,
+				Focused = focused,
+				Changed = self.focused,
 			}),
 		}),
 		create("Frame")({
 			Name = "Grid",
-			Position = UDim2.fromOffset(0, InstanceTabs.height + SEARCH_HEIGHT),
-			Size = UDim2.new(1, 0, 1, -InstanceTabs.height - SEARCH_HEIGHT),
+			Position = function()
+				return UDim2.fromOffset(0, get_top())
+			end,
+			Size = function()
+				return UDim2.new(1, 0, 1, -get_top())
+			end,
 			BackgroundTransparency = 1,
 			Elements.PropertyGrid({
 				Properties = properties,
@@ -127,24 +146,22 @@ function PropertoPanel.render(self: any)
 				PinnedChanged = self.pins,
 				Split = self.split,
 				SplitChanged = self.split,
-				Elements.AttributeEditor({
+				Elements.TagEditor({
 					LayoutOrder = 1,
-					Card = true,
+					Visible = has_selection,
+					Tags = tags.Items,
+					Suggestions = tags.Suggestions,
+					Added = tags.Add,
+					Removed = tags.Remove,
+				}),
+				Elements.AttributeEditor({
+					LayoutOrder = 2,
 					Visible = has_selection,
 					Attributes = attributes.Items,
 					Saved = attributes.Save,
 					Removed = attributes.Remove,
 					Split = self.split,
 					SplitChanged = self.split,
-				}),
-				Elements.TagEditor({
-					LayoutOrder = 2,
-					Card = true,
-					Visible = has_selection,
-					Tags = tags.Items,
-					Suggestions = tags.Suggestions,
-					Added = tags.Add,
-					Removed = tags.Remove,
 				}),
 			}),
 		}),

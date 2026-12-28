@@ -10,7 +10,7 @@ const create = fluid.create :: any
 	@class InstanceTabs
 
 	one tab per selected instance, after one for all of them. it says which one the panel
-	changes, and shows nothing but its name when a single instance is selected
+	changes
 ]=]
 const InstanceTabs = {
 	height = 28,
@@ -55,7 +55,7 @@ const function Tab(props: Props, palette: () -> any, tab: any, order: () -> numb
 		end
 
 	const function is_active(): boolean
-		return props.Focused() == instance or #props.Instances() == 1
+		return props.Focused() == instance
 	end
 
 	return create("TextButton")({
@@ -113,8 +113,11 @@ const function render(props: Props): Instance
 
 	const tabs = fluid.derive(function(): { any }
 		const instances = props.Instances()
-		const list: { any } = if #instances > 1 then { ALL } else {}
+		if #instances < 2 then
+			return {}
+		end
 
+		const list: { any } = { ALL }
 		return table.move(instances, 1, math.min(#instances, MAX_TABS), #list + 1, list)
 	end)
 
@@ -142,17 +145,6 @@ const function render(props: Props): Instance
 			(fluid.for_values :: any)(tabs, function(tab, order)
 				return Tab(props, palette, tab, order)
 			end),
-		}),
-		Elements.Label({
-			Position = UDim2.fromOffset(10, 0),
-			Size = UDim2.new(1, -20, 1, 0),
-			AutomaticSize = Enum.AutomaticSize.None,
-			Text = "Nothing selected",
-			TextColor = "Muted",
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Visible = function()
-				return #props.Instances() == 0
-			end,
 		}),
 		Elements.Separator({
 			AnchorPoint = Vector2.new(0, 1),
