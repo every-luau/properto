@@ -1,9 +1,13 @@
 --!strict
 
+const Selection = game:GetService("Selection")
+
 const Elements = require("@elements") :: any
 const get_tabs = require("@features/Properto/get_tabs")
 const PluginFramework = require("@framework")
 const fluid = require("@pkg/fluid")
+const Traits = PluginFramework.Traits
+const Undo = PluginFramework.Undo
 
 const create = fluid.create :: any
 
@@ -34,6 +38,8 @@ const PropertoPanel = {
 
 const TOOLBAR_HEIGHT = 32
 const TABS_HEIGHT = 38
+const COPY_ICON = "two-stacked-squares"
+const PASTE_ICON = { Image = "rbxasset://studio_svg_textures/Shared/Clipboard/Dark/Standard/Paste.png", Tinted = true }
 const MIXED_ICON = "four-squares-diamond-grid"
 
 --[ INTERNAL ]--
@@ -70,6 +76,64 @@ const function get_class_icon(instances: { Instance }): any
 		else nil
 end
 
+const function paste(instances: { Instance })
+	Undo.run(`Paste {Traits.describe()}`, function()
+		const refused = Traits.paste(instances)
+		if #refused > 0 then
+			warn(`Studio refused {table.concat(refused, ", ")}`)
+		end
+	end)
+end
+
+const function get_paste_option(instances: { Instance }): any
+	const copied = Traits.describe()
+	return {
+		Text = if copied then `Paste {copied}` else "Paste",
+		Icon = PASTE_ICON,
+		Group = "Traits",
+		Disabled = copied == nil,
+		Activated = function()
+			paste(instances)
+		end,
+	}
+end
+
+const function get_class_menu(instances: { Instance }, open_classes: () -> ()): { any }
+	const first = instances[1]
+	if not first then
+		return {}
+	end
+
+	const function get_copy(text: string, icon: string, kinds: { any }?): any
+		return {
+			Text = text,
+			Icon = icon,
+			Group = "Copy",
+			Value = function()
+				Traits.copy(first, kinds)
+			end,
+		}
+	end
+
+	const pasted = get_paste_option(instances)
+	pasted.Value = pasted.Activated
+
+	return {
+		{
+			Text = "Change class...",
+			Icon = "two-arrows-left-right",
+			Group = "Class",
+			Disabled = not Traits.can_convert(first),
+			Value = open_classes,
+		},
+		get_copy("Copy properties", "three-sliders-horizontal", { "properties" }),
+		get_copy("Copy attributes", "list-bulleted", { "attributes" }),
+		get_copy("Copy tags", "tag", { "tags" }),
+		get_copy("Copy everything", COPY_ICON),
+		pasted,
+	}
+end
+
 --[ PANEL ]--
 
 function PropertoPanel.render(self: any)
@@ -100,6 +164,32 @@ function PropertoPanel.render(self: any)
 		Notes = self.notes,
 	})
 
+	const toasts = Elements.useToasts()
+	const menu_open = fluid.source(false)
+	const classes_open = fluid.source(false)
+	const classes = fluid.source({} :: { any })
+	local class_button: GuiObject? = nil
+
+	const function open_classes()
+		const first = selected()[1]
+		if first then
+			classes(PluginFramework.getClassOptions(Traits.get_similar(first.ClassName), "Similar"))
+			classes_open(true)
+		end
+	end
+
+	const function convert(class_name: string)
+		const instances = fluid.untrack(selected)
+		Undo.run(`Change class to {class_name}`, function()
+			const converted, problems = Traits.convert(instances, class_name)
+			Selection:Set(converted)
+
+			if #problems > 0 then
+				toasts.Show({ Kind = "Warning", Text = table.concat(problems, "\n") })
+			end
+		end)
+	end
+
 	const function get_top(): number
 		return TOOLBAR_HEIGHT + if #listed() > 1 then TABS_HEIGHT else 0
 	end
@@ -129,19 +219,23 @@ function PropertoPanel.render(self: any)
 					Size = UDim2.fromOffset(24, 24),
 					BackgroundTransparency = 1,
 					Visible = has_selection,
-					Elements.Icon({
+					fluid.action(function(instance)
+						class_button = instance :: GuiObject
+					end),
+					Elements.IconButton({
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.fromScale(0.5, 0.5),
 						Icon = function()
 							return get_class_icon(selected())
 						end,
-						IconSize = 16,
-					}),
-					Elements.Tooltip({
-						Text = function()
-							return describe(selected())
+						Tooltip = function()
+							return if menu_open() or classes_open()
+								then ""
+								else describe(selected())
 						end,
-						Side = "Bottom",
+						Activated = function()
+							menu_open(true)
+						end,
 					}),
 				}),
 			} :: any
@@ -172,6 +266,22 @@ function PropertoPanel.render(self: any)
 				Properties = properties,
 				Query = search,
 				EmptyText = "Select an instance",
+				MenuOptions = function(info)
+					const instances = fluid.untrack(selected)
+					return {
+						{
+							Text = "Copy property",
+							Icon = "three-sliders-horizontal",
+							Group = "Traits",
+							Activated = function()
+								if instances[1] then
+									Traits.copy_property(instances[1], info.Name)
+								end
+							end,
+						},
+						get_paste_option(instances),
+					}
+				end,
 				Pinned = fluid.untrack(self.pins),
 				PinnedChanged = self.pins,
 				Split = self.split,
@@ -190,11 +300,55 @@ function PropertoPanel.render(self: any)
 					Attributes = attributes.Items,
 					Saved = attributes.Save,
 					Removed = attributes.Remove,
+					MenuOptions = function(attribute)
+						const instances = fluid.untrack(selected)
+						return {
+							{
+								Text = "Copy attribute",
+								Icon = "list-bulleted",
+								Group = "Traits",
+								Activated = function()
+									if instances[1] then
+										Traits.copy_attribute(instances[1], attribute.Name)
+									end
+								end,
+							},
+							get_paste_option(instances),
+						}
+					end,
 					Split = self.split,
 					SplitChanged = self.split,
 				}),
 			}),
 		}),
+		Elements.ContextMenu({
+			Open = menu_open,
+			Point = function()
+				return if class_button
+					then class_button.AbsolutePosition + class_button.AbsoluteSize
+					else Vector2.zero
+			end,
+			Options = function()
+				return get_class_menu(selected(), open_classes)
+			end,
+			Activated = function(run: () -> ())
+				run()
+			end,
+			Dismissed = function()
+				menu_open(false)
+			end,
+		}),
+		Elements.Command({
+			Open = classes_open,
+			Options = classes,
+			Placeholder = "Change the class to...",
+			EmptyText = "No such class",
+			Activated = convert,
+			Dismissed = function()
+				classes_open(false)
+			end,
+		}),
+		Elements.Toaster({ Toasts = toasts }),
 	}
 end
 
