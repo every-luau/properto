@@ -121,20 +121,33 @@ const function get_class_menu(instances: { Instance }, open_classes: () -> ()): 
 	const pasted = get_paste_option(instances)
 	pasted.Value = pasted.Activated
 
-	return {
-		{
+	const options: { any } = {}
+	if Traits.can_convert(first) then
+		table.insert(options, {
 			Text = "Change class...",
 			Icon = "two-arrows-left-right",
 			Group = "Class",
-			Disabled = not Traits.can_convert(first),
 			Value = open_classes,
-		},
-		get_copy("Copy properties", "three-sliders-horizontal", { "properties" }),
-		get_copy("Copy attributes", "list-bulleted", { "attributes" }),
-		get_copy("Copy tags", "tag", { "tags" }),
-		get_copy("Copy everything", COPY_ICON),
-		pasted,
-	}
+		})
+	end
+
+	table.insert(options, get_copy("Copy properties", "three-sliders-horizontal", { "properties" }))
+
+	if next(first:GetAttributes()) ~= nil then
+		table.insert(options, get_copy("Copy attributes", "list-bulleted", { "attributes" }))
+	end
+
+	if #first:GetTags() > 0 then
+		table.insert(options, get_copy("Copy tags", "tag", { "tags" }))
+	end
+
+	table.insert(options, get_copy("Copy everything", COPY_ICON))
+
+	if not pasted.Disabled then
+		table.insert(options, pasted)
+	end
+
+	return options
 end
 
 const function get_preset_menu(instances: { Instance }, apply: (preset: Presets.Preset) -> ()): { any }
