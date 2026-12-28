@@ -27,6 +27,7 @@ const PropertoPanel = {
 	pins = nil :: any,
 	split = nil :: any,
 	enums = nil :: any,
+	notes = nil :: any,
 }
 
 --[ CONSTANTS ]--
@@ -96,6 +97,7 @@ function PropertoPanel.render(self: any)
 		UndoName = "Change attribute",
 		Enums = self.enums,
 		EnumsChanged = self.enums,
+		Notes = self.notes,
 	})
 
 	const function get_top(): number
