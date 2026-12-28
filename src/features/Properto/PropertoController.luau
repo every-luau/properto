@@ -1,5 +1,6 @@
 --!strict
 
+const NewInstances = require("@features/Properto/NewInstances")
 const PropertoPanel = require("@features/Properto/PropertoPanel")
 const PluginFramework = require("@framework")
 const fluid = require("@pkg/fluid")
@@ -20,10 +21,12 @@ function PropertoController:init()
 	PropertoPanel.split = Settings.value("split", 0.45)
 	PropertoPanel.enums = Place.value("enums", fluid.untrack(Settings.value("enums", {} :: { [string]: any })))
 	PropertoPanel.notes = Place.notes("enum_lists")
+	NewInstances.start()
 end
 
 function PropertoController:selection_changed(instances: { Instance })
 	PropertoPanel.selected(instances)
+	NewInstances.check(instances)
 end
 
 return PropertoController

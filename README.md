@@ -10,6 +10,9 @@ A Properties window for Roblox Studio.
 - Copy one property, one attribute or all of them, and paste on other instances, here or in
   [Explora](https://github.com/every-luau/explora).
 - The icon of the class, at the top right, changes the class of what is selected.
+- Ctrl+C copies the value of the selected row, as a text.
+- The gear opens the settings. "New instances" says what a class starts with: from then on, every `Part` you insert,
+  with Studio or with Explora, gets those values at once. "Presets" lists what you saved.
 - Presets: the brush at the top right saves the properties, attributes and tags of an instance under a name.
   Pick the preset to give them to everything that is selected, in any place.
 - Select two instances and open Compare to see only what is not the same. The arrow of a value gives it to

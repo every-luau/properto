@@ -178,16 +178,27 @@ const function get_preset_menu(instances: { Instance }, apply: (preset: Presets.
 		Group = "Edit",
 		Disabled = first == nil,
 		Value = function()
-			PresetSheets.saved(first)
+			PresetSheets.save(first, false)
 		end,
 	})
+
+	if first then
+		table.insert(options, {
+			Text = `Use for new {first.ClassName}s...`,
+			Icon = "star",
+			Group = "Edit",
+			Value = function()
+				PresetSheets.save(first, true)
+			end,
+		})
+	end
+
 	table.insert(options, {
 		Text = "Manage presets...",
 		Icon = "pencil",
 		Group = "Edit",
-		Disabled = #options == 1,
 		Value = function()
-			PresetSheets.managing(true)
+			PresetSheets.configuring(true)
 		end,
 	})
 
@@ -243,6 +254,11 @@ function PropertoPanel.render(self: any)
 			toasts.Show({ Kind = "Warning", Text = `Studio refused {table.concat(refused, ", ")}` })
 		end
 	end
+
+	const applied: any = PresetSheets.applied:connect(apply_preset)
+	fluid.cleanup(function()
+		applied:disconnect()
+	end)
 
 	const function open_classes()
 		const first = selected()[1]
@@ -307,9 +323,17 @@ function PropertoPanel.render(self: any)
 						end,
 					}),
 				}),
+				Elements.IconButton({
+					LayoutOrder = 3,
+					Icon = "gear",
+					Tooltip = "Settings",
+					Activated = function()
+						PresetSheets.configuring(true)
+					end,
+				}),
 				create("Frame")({
 					Name = "Class",
-					LayoutOrder = 3,
+					LayoutOrder = 4,
 					Size = UDim2.fromOffset(24, 24),
 					BackgroundTransparency = 1,
 					Visible = has_selection,
@@ -384,6 +408,9 @@ function PropertoPanel.render(self: any)
 				end,
 				Pinned = fluid.untrack(self.pins),
 				PinnedChanged = self.pins,
+				Copied = function(text: string)
+					toasts.Show({ Kind = "Success", Text = `Copied {text}` })
+				end,
 				Split = self.split,
 				SplitChanged = self.split,
 				Elements.TagEditor({
@@ -457,7 +484,9 @@ function PropertoPanel.render(self: any)
 				presets_open(false)
 			end,
 		}),
-		PresetSheets.create(),
+		PresetSheets.create(function()
+			return selected()[1]
+		end),
 		Elements.ContextMenu({
 			Open = menu_open,
 			Point = function()
