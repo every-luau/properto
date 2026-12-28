@@ -320,7 +320,7 @@ function PropertoPanel.render(self: any)
 	end
 
 	return {
-		Elements.useShortcuts({ ["Ctrl+F"] = finder.find }),
+		finder.keys,
 		Elements.Toolbar(
 			{
 				Elements.Input(
