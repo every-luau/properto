@@ -297,11 +297,25 @@ function PropertoPanel.render(self: any)
 		return TOOLBAR_HEIGHT + if #listed() > 1 then TABS_HEIGHT else 0
 	end
 
+	const finder = PluginFramework.Search.create({
+		id = self.id,
+		other = "every-explora",
+		wants = function(is_selected)
+			return is_selected
+		end,
+		opened = function()
+			PropertoSheets.configuring(false)
+			PropertoSheets.editing(nil)
+			classes_open(false)
+		end,
+	})
+
 	const function has_selection(): boolean
 		return #selected() > 0
 	end
 
 	return {
+		Elements.useShortcuts({ ["Ctrl+F"] = finder.find }),
 		Elements.Toolbar(
 			{
 				Elements.Input(
@@ -311,6 +325,7 @@ function PropertoPanel.render(self: any)
 						Icon = "magnifying-glass",
 						Placeholder = "Search, modified, >10...",
 						Clearable = true,
+						Ref = finder.set_box,
 						Value = search,
 						Changed = search,
 						create("UIFlexItem")({ FlexMode = Enum.UIFlexMode.Fill }),

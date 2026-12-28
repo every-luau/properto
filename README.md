@@ -21,6 +21,7 @@ A Properties window for Roblox Studio.
   the other instance.
 - "Reset to default" gives the values of an instance you insert with Studio, not the old ones of `Instance.new`.
 - Press on a value and slide: the row you release on opens.
+- Ctrl+F goes to the search when something is selected, and to the one of [Explora](https://github.com/every-luau/explora) otherwise.
 - Search a name, `modified`, or a value such as `>10`.
 - With several instances selected, a tab for each one and a tab for all of them. Each change is one undo.
 
