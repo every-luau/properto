@@ -1,7 +1,10 @@
 --!strict
 
 const Elements = require("@elements") :: any
+const DefaultValues = require("@features/Properto/DefaultValues")
+const DefaultValuesSheets = require("@features/Properto/DefaultValuesSheets")
 const Presets = require("@features/Properto/Presets")
+const Sets = require("@features/Properto/Sets")
 const PluginFramework = require("@framework")
 const fluid = require("@pkg/fluid")
 const Signal = require("@pkg/signal")
@@ -28,7 +31,7 @@ const PropertoSheets = {
 const PADDING = 8
 const SPLIT = 0.5
 const COLOR_FORMATS = { "RGB", "Hex", "HSV", "HSL", "Color3" }
-const PRESETS_HINT = "A preset keeps the properties, the attributes and the tags of an instance. Give it to others in one click, or to every new instance of its class"
+const PRESETS_HINT = "A preset keeps the properties, the attributes and the tags of an instance. Give it to others in one click"
 const VALUES_HINT = "The cross beside a name takes the value out of the preset"
 const EMPTY_HINT = "Nothing in it yet. Change something on an instance, then take its values here"
 
@@ -84,9 +87,8 @@ const function PresetButton(preset: Presets.Preset, order: () -> number)
 	return Elements.MenuButton({
 		LayoutOrder = order,
 		Text = preset.name,
-		Description = Presets.describe(preset),
+		Description = Sets.describe(preset),
 		Icon = PluginFramework.getClassIcon(preset.class),
-		Count = if preset.is_default then `New {preset.class}s` else nil,
 		Activated = function()
 			PropertoSheets.editing(preset.id)
 		end,
@@ -130,7 +132,7 @@ const function PresetsPage(get_first: () -> Instance?)
 				Activated = function()
 					const first = fluid.untrack(get_first)
 					if first then
-						PropertoSheets.create_preset(first, false)
+						PropertoSheets.create_preset(first)
 					end
 				end,
 			}),
@@ -138,7 +140,7 @@ const function PresetsPage(get_first: () -> Instance?)
 	})
 end
 
-const function PresetPage(id: string, guide: any, get_first: () -> Instance?)
+const function PresetPage(id: string, get_first: () -> Instance?)
 	const start = fluid.untrack(function()
 		return Presets.get(id)
 	end)
@@ -151,7 +153,7 @@ const function PresetPage(id: string, guide: any, get_first: () -> Instance?)
 		return Presets.get(id) or start
 	end
 
-	const about = guide.prepare({
+	const about: { any } = {
 		{
 			Name = "Name",
 			Category = "Preset",
@@ -164,19 +166,7 @@ const function PresetPage(id: string, guide: any, get_first: () -> Instance?)
 				end
 			end,
 		},
-		{
-			Name = `Every new {start.class}`,
-			Description = `Each {start.class} you insert, with Studio or with Explora, gets these values at once. Copies and what scripts create are left alone. Only one preset of a class can do it.`,
-			Category = "Preset",
-			IsSwitch = true,
-			Get = function()
-				return get().is_default == true
-			end,
-			Set = function(is_default: boolean)
-				Presets.set_default(id, is_default)
-			end,
-		},
-	})
+	}
 
 	const rows: { [string]: any } = {}
 
@@ -319,17 +309,11 @@ end
 	@within PropertoSheets
 	@function create_preset
 	@param instance Instance
-	@param is_default boolean -- whether every new instance of its class gets it
 
 	saves what is not the default in `instance`, then opens the preset
 ]=]
-function PropertoSheets.create_preset(instance: Instance, is_default: boolean)
-	const id = Presets.add(instance)
-	if is_default then
-		Presets.set_default(id, true)
-	end
-
-	PropertoSheets.editing(id)
+function PropertoSheets.create_preset(instance: Instance)
+	PropertoSheets.editing(Presets.add(instance))
 end
 
 --[=[
@@ -353,8 +337,6 @@ function PropertoSheets.create(get_first: () -> Instance?): { any }
 		end
 	end)
 
-	const guide = SettingsPages.create_guide(is_editing)
-
 	return {
 		SettingsPages.create({
 			open = PropertoSheets.configuring,
@@ -366,8 +348,19 @@ function PropertoSheets.create(get_first: () -> Instance?): { any }
 					properties = get_settings,
 				},
 				{
+					title = "Default values",
+					description = "What each new instance starts with",
+					icon = "circle-plus",
+					count = function()
+						return tostring(#DefaultValues.get_classes())
+					end,
+					render = function()
+						return DefaultValuesSheets.List()
+					end,
+				},
+				{
 					title = "Presets",
-					description = "Values to give in one click, or to every new instance",
+					description = "Values to give to other instances in one click",
 					icon = "star",
 					count = function()
 						return tostring(#Presets.list())
@@ -385,10 +378,10 @@ function PropertoSheets.create(get_first: () -> Instance?): { any }
 				PropertoSheets.editing(nil)
 			end,
 			Render = function()
-				return PresetPage(fluid.untrack(PropertoSheets.editing) :: any, guide, get_first)
+				return PresetPage(fluid.untrack(PropertoSheets.editing) :: any, get_first)
 			end,
 		}),
-		guide.view,
+		DefaultValuesSheets.create(get_first),
 	}
 end
 

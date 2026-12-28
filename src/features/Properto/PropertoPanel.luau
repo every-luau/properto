@@ -4,6 +4,7 @@ const Selection = game:GetService("Selection")
 
 const Elements = require("@elements") :: any
 const CompareView = require("@features/Properto/CompareView")
+const DefaultValuesSheets = require("@features/Properto/DefaultValuesSheets")
 const Presets = require("@features/Properto/Presets")
 const PropertoSheets = require("@features/Properto/PropertoSheets")
 const get_tabs = require("@features/Properto/get_tabs")
@@ -125,7 +126,7 @@ const function get_preset_options(first: Instance, apply: (preset: Presets.Prese
 		Icon = "plus-large",
 		Group = "Edit",
 		Value = function()
-			PropertoSheets.create_preset(first, false)
+			PropertoSheets.create_preset(first)
 		end,
 	})
 
@@ -167,7 +168,7 @@ const function get_class_menu(instances: { Instance }, open_classes: () -> (), a
 		table.insert(copies, get_copy("Attributes", "list-bulleted", { "attributes" }))
 	end
 
-	if #first:GetTags() > 0 then
+	if #Traits.get_tags(first) > 0 then
 		table.insert(copies, get_copy("Tags", "tag", { "tags" }))
 	end
 
@@ -187,19 +188,16 @@ const function get_class_menu(instances: { Instance }, open_classes: () -> (), a
 		Options = get_preset_options(first, apply),
 	})
 
-	const default = Presets.get_default(first.ClassName)
-	table.insert(options, {
-		Text = `For every new {first.ClassName}...`,
-		Icon = "circle-plus",
-		Group = "Presets",
-		Value = function()
-			if default then
-				PropertoSheets.editing(default.id)
-			else
-				PropertoSheets.create_preset(first, true)
-			end
-		end,
-	})
+	if Traits.can_convert(first) then
+		table.insert(options, {
+			Text = `Every new {first.ClassName}...`,
+			Icon = "circle-plus",
+			Group = "Presets",
+			Value = function()
+				DefaultValuesSheets.editing(first.ClassName)
+			end,
+		})
+	end
 
 	return options
 end
@@ -306,6 +304,8 @@ function PropertoPanel.render(self: any)
 		opened = function()
 			PropertoSheets.configuring(false)
 			PropertoSheets.editing(nil)
+			DefaultValuesSheets.editing(nil)
+			DefaultValuesSheets.choosing(false)
 			classes_open(false)
 		end,
 	})

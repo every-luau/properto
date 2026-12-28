@@ -3,8 +3,9 @@
 const ChangeHistoryService = game:GetService("ChangeHistoryService")
 const RunService = game:GetService("RunService")
 
-const Presets = require("@features/Properto/Presets")
+const DefaultValues = require("@features/Properto/DefaultValues")
 const PluginFramework = require("@framework")
+const fluid = require("@pkg/fluid")
 const Studio = PluginFramework.Studio
 const Traits = PluginFramework.Traits
 
@@ -34,12 +35,18 @@ const function is_fresh(instance: Instance): boolean
 		return false
 	end
 
-	if instance.Name ~= instance.ClassName or #instance:GetChildren() > 0 then
+	if instance:HasTag(Traits.MARK) or instance.Name ~= instance.ClassName or #instance:GetChildren() > 0 then
 		return false
 	end
 
 	const changed = Traits.get_changed(instance)
 	return next(changed.properties) == nil and next(changed.attributes) == nil and #changed.tags == 0
+end
+
+const function has_values(class_name: string): boolean
+	return fluid.untrack(function()
+		return DefaultValues.get(class_name) ~= nil
+	end)
 end
 
 --[ WATCHING ]--
@@ -56,14 +63,14 @@ function NewInstances.check(instances: { Instance })
 
 	const fresh: { Instance } = {}
 	for _, instance in instances do
-		if Presets.get_default(instance.ClassName) and is_fresh(instance) then
+		if has_values(instance.ClassName) and is_fresh(instance) then
 			added[instance] = nil
 			table.insert(fresh, instance)
 		end
 	end
 
 	if #fresh > 0 then
-		Presets.complete(fresh)
+		DefaultValues.complete(fresh)
 	end
 end
 
@@ -84,7 +91,7 @@ function NewInstances.start()
 	Studio.void:add(ChangeHistoryService.OnRedo:Connect(restored))
 	Studio.void:add(
 		game.DescendantAdded:Connect(function(instance)
-			if Presets.get_default(instance.ClassName) then
+			if has_values(instance.ClassName) then
 				added[instance] = os.clock()
 			end
 		end)

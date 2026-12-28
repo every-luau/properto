@@ -16,7 +16,9 @@ A Properties window for Roblox Studio.
 - Presets: the icon of the class saves the properties, attributes and tags of an instance under its name, and gives
   a preset to everything that is selected, in any place. In the settings, each preset has a page where its values are
   changed like the ones of an instance.
-- "Every new Part", in the page of a preset, gives its values to every `Part` you insert, with Studio or with Explora.
+- Default values, in the settings: choose a class and change any of its properties, its tags and its attributes. What
+  you insert, with Studio or with Explora, starts with them. It then has a `properto` tag, which Properto does not show,
+  so that its copies are not taken for new instances.
 - Select two instances and open Compare to see only what is not the same. The arrow of a value gives it to
   the other instance.
 - "Reset to default" gives the values of an instance you insert with Studio, not the old ones of `Instance.new`.
