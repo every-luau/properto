@@ -6,6 +6,8 @@ const PluginFramework = require("@framework")
 const fluid = require("@pkg/fluid")
 const Signal = require("@pkg/signal")
 
+const SettingsPages = PluginFramework.SettingsPages
+
 const create = fluid.create :: any
 
 --[=[
@@ -228,9 +230,7 @@ const function PresetRow(preset: Presets.Preset, order: () -> number)
 	})
 end
 
-const function Category(
-	order: number,
-	title: string,
+const function Page(
 	hint: string,
 	rows: any,
 	row: any,
@@ -238,30 +238,11 @@ const function Category(
 	is_default: boolean,
 	get_first: () -> Instance?
 )
-	return Elements.Section({
-		LayoutOrder = order,
-		Text = title,
-		create("Frame")({
-			Name = "Hint",
-			LayoutOrder = -1,
-			Size = UDim2.fromScale(1, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			create("UIPadding")({
-				PaddingLeft = UDim.new(0, ICON_LEFT),
-				PaddingRight = UDim.new(0, PADDING),
-				PaddingTop = UDim.new(0, PADDING),
-				PaddingBottom = UDim.new(0, PADDING),
-			}),
-			Elements.Label({
-				Size = UDim2.fromScale(1, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				Text = hint,
-				TextColor = "Muted",
-				TextWrapped = true,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			}),
-		}),
+	return Elements.ScrollFrame({
+		Size = UDim2.fromScale(1, 1),
+		Bare = true,
+		Spacing = 0,
+		SettingsPages.hint(hint, -1),
 		(fluid.for_values :: any)(rows, row),
 		create("Frame")({
 			Name = "Add",
@@ -281,44 +262,6 @@ const function Category(
 				end,
 			}),
 		}),
-	})
-end
-
-const function SettingsPage(get_first: () -> Instance?)
-	return Elements.ScrollFrame({
-		Size = UDim2.fromScale(1, 1),
-		Bare = true,
-		Spacing = 0,
-		Category(
-			1,
-			"New instances",
-			"What an instance gets as soon as you insert it, with Studio or with Explora",
-			Presets.defaults,
-			DefaultRow,
-			function()
-				const first = get_first()
-				return if first
-					then `Start every new {first.ClassName} like {first.Name}`
-					else "Select an instance to start from"
-			end,
-			true,
-			get_first
-		),
-		Category(
-			2,
-			"Presets",
-			"Properties, attributes and tags to give in one click. The brush gives them to what is selected",
-			Presets.list,
-			PresetRow,
-			function()
-				const first = get_first()
-				return if first
-					then `New preset from {first.Name}`
-					else "Select an instance to start from"
-			end,
-			false,
-			get_first
-		),
 	})
 end
 
@@ -343,15 +286,56 @@ end
 ]=]
 function PresetSheets.create(get_first: () -> Instance?): { any }
 	return {
-		Elements.Sheet({
-			Title = "Settings",
-			Open = PresetSheets.configuring,
-			Dismissed = function()
-				PresetSheets.configuring(false)
-			end,
-			Render = function()
-				return SettingsPage(get_first)
-			end,
+		SettingsPages.create({
+			open = PresetSheets.configuring,
+			pages = {
+				{
+					title = "New instances",
+					description = "What an instance gets as soon as you insert it",
+					icon = "plus-large",
+					count = function()
+						return tostring(#Presets.defaults())
+					end,
+					render = function()
+						return Page(
+							"What an instance gets as soon as you insert it, with Studio or with Explora",
+							Presets.defaults,
+							DefaultRow,
+							function()
+								const first = get_first()
+								return if first
+									then `Start every new {first.ClassName} like {first.Name}`
+									else "Select an instance to start from"
+							end,
+							true,
+							get_first
+						)
+					end,
+				},
+				{
+					title = "Presets",
+					description = "Properties, attributes and tags to give in one click",
+					icon = "paint-brush",
+					count = function()
+						return tostring(#Presets.list())
+					end,
+					render = function()
+						return Page(
+							"The brush gives them to what is selected",
+							Presets.list,
+							PresetRow,
+							function()
+								const first = get_first()
+								return if first
+									then `New preset from {first.Name}`
+									else "Select an instance to start from"
+							end,
+							false,
+							get_first
+						)
+					end,
+				},
+			},
 		}),
 		Elements.Sheet({
 			Title = function()

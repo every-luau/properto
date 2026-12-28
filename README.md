@@ -11,7 +11,8 @@ A Properties window for Roblox Studio.
   [Explora](https://github.com/every-luau/explora).
 - The icon of the class, at the top right, changes the class of what is selected.
 - Ctrl+C copies the value of the selected row, as a text.
-- The gear opens the settings. "New instances" says what a class starts with: from then on, every `Part` you insert,
+- The color picker opens with the format you used last: RGB, Hex, HSV, HSL or Color3.
+- The gear opens the settings, by category. "New instances" says what a class starts with: from then on, every `Part` you insert,
   with Studio or with Explora, gets those values at once. "Presets" lists what you saved.
 - Presets: the brush at the top right saves the properties, attributes and tags of an instance under a name.
   Pick the preset to give them to everything that is selected, in any place.
