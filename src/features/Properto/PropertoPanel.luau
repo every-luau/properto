@@ -1,7 +1,7 @@
 --!strict
 
 const Elements = require("@elements") :: any
-const InstanceTabs = require("@features/Properto/InstanceTabs")
+const get_tabs = require("@features/Properto/get_tabs")
 const PluginFramework = require("@framework")
 const fluid = require("@pkg/fluid")
 
@@ -32,6 +32,7 @@ const PropertoPanel = {
 --[ CONSTANTS ]--
 
 const TOOLBAR_HEIGHT = 32
+const TABS_HEIGHT = 38
 
 --[ INTERNAL ]--
 
@@ -79,12 +80,12 @@ function PropertoPanel.render(self: any)
 	const tags = PluginFramework.useInstanceTags(selected, { UndoName = "Change tags" })
 	const attributes = PluginFramework.useInstanceAttributes(selected, {
 		UndoName = "Change attribute",
-		Enums = fluid.untrack(self.enums) :: any,
+		Enums = self.enums,
 		EnumsChanged = self.enums,
 	})
 
 	const function get_top(): number
-		return TOOLBAR_HEIGHT + if #listed() > 1 then InstanceTabs.height else 0
+		return TOOLBAR_HEIGHT + if #listed() > 1 then TABS_HEIGHT else 0
 	end
 
 	const function has_selection(): boolean
@@ -115,19 +116,18 @@ function PropertoPanel.render(self: any)
 				}),
 			} :: any
 		),
-		create("Frame")({
-			Name = "Instances",
+		Elements.NavBar({
 			Position = UDim2.fromOffset(0, TOOLBAR_HEIGHT),
-			Size = UDim2.new(1, 0, 0, InstanceTabs.height),
-			BackgroundTransparency = 1,
 			Visible = function()
 				return #listed() > 1
 			end,
-			InstanceTabs({
-				Instances = listed,
-				Focused = focused,
-				Changed = self.focused,
-			}),
+			Tabs = get_tabs(listed),
+			Value = function()
+				return focused() or get_tabs.ALL
+			end,
+			Changed = function(value)
+				self.focused(if value == get_tabs.ALL then nil else value)
+			end,
 		}),
 		create("Frame")({
 			Name = "Grid",
