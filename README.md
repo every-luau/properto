@@ -6,6 +6,8 @@ A Properties window for Roblox Studio.
 - Tags and attributes are in the same window.
 - Give an attribute a list of values and it becomes a dropdown. The lists are saved in the place, so
   your team has them too.
+- Works from the keyboard: the arrows move from row to row, Enter opens or checks, and typing replaces the value.
+- Press on a value and slide: the row you release on opens.
 - Search a name, `modified`, or a value such as `>10`.
 - With several instances selected, a tab for each one and a tab for all of them. Each change is one undo.
 

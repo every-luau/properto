@@ -33,6 +33,7 @@ const PropertoPanel = {
 
 const TOOLBAR_HEIGHT = 32
 const TABS_HEIGHT = 38
+const MIXED_ICON = "four-squares-diamond-grid"
 
 --[ INTERNAL ]--
 
@@ -53,6 +54,19 @@ const function describe(instances: { Instance }): string
 	end
 
 	return `{#instances} x {class_name}`
+end
+
+const function get_class_icon(instances: { Instance }): any
+	const first = instances[1]
+	for _, instance in instances do
+		if instance.ClassName ~= first.ClassName then
+			return MIXED_ICON
+		end
+	end
+
+	return if first
+		then PluginFramework.getClassIcon(first.ClassName)
+		else nil
 end
 
 --[ PANEL ]--
@@ -107,12 +121,26 @@ function PropertoPanel.render(self: any)
 						create("UIFlexItem")({ FlexMode = Enum.UIFlexMode.Fill }),
 					} :: any
 				),
-				Elements.Label({
+				create("Frame")({
+					Name = "Class",
 					LayoutOrder = 2,
-					Text = function()
-						return describe(selected())
-					end,
-					TextColor = "Muted",
+					Size = UDim2.fromOffset(24, 24),
+					BackgroundTransparency = 1,
+					Visible = has_selection,
+					Elements.Icon({
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+						Icon = function()
+							return get_class_icon(selected())
+						end,
+						IconSize = 16,
+					}),
+					Elements.Tooltip({
+						Text = function()
+							return describe(selected())
+						end,
+						Side = "Bottom",
+					}),
 				}),
 			} :: any
 		),
