@@ -4,8 +4,8 @@ const Selection = game:GetService("Selection")
 
 const Elements = require("@elements") :: any
 const CompareView = require("@features/Properto/CompareView")
-const PresetSheets = require("@features/Properto/PresetSheets")
 const Presets = require("@features/Properto/Presets")
+const PropertoSheets = require("@features/Properto/PropertoSheets")
 const get_tabs = require("@features/Properto/get_tabs")
 const PluginFramework = require("@framework")
 const fluid = require("@pkg/fluid")
@@ -101,7 +101,38 @@ const function get_paste_option(instances: { Instance }): any
 	}
 end
 
-const function get_class_menu(instances: { Instance }, open_classes: () -> ()): { any }
+const function get_preset_options(first: Instance, apply: (preset: Presets.Preset) -> ()): { any }
+	const near: { any } = {}
+	const options: { any } = {}
+	const similar = Traits.get_similar(first.ClassName)
+
+	for _, preset in Presets.list() do
+		const is_near = first.ClassName == preset.class or table.find(similar, preset.class) ~= nil
+		table.insert(if is_near then near else options, {
+			Text = preset.name,
+			Icon = PluginFramework.getClassIcon(preset.class),
+			Group = if is_near then "Near" else "Others",
+			Value = function()
+				apply(preset)
+			end,
+		})
+	end
+
+	table.move(options, 1, #options, #near + 1, near)
+
+	table.insert(near, {
+		Text = `New from {first.Name}`,
+		Icon = "plus-large",
+		Group = "Edit",
+		Value = function()
+			PropertoSheets.create_preset(first, false)
+		end,
+	})
+
+	return near
+end
+
+const function get_class_menu(instances: { Instance }, open_classes: () -> (), apply: (preset: Presets.Preset) -> ()): { any }
 	const first = instances[1]
 	if not first then
 		return {}
@@ -111,15 +142,11 @@ const function get_class_menu(instances: { Instance }, open_classes: () -> ()): 
 		return {
 			Text = text,
 			Icon = icon,
-			Group = "Copy",
 			Value = function()
 				Traits.copy(first, kinds)
 			end,
 		}
 	end
-
-	const pasted = get_paste_option(instances)
-	pasted.Value = pasted.Activated
 
 	const options: { any } = {}
 	if Traits.can_convert(first) then
@@ -131,74 +158,46 @@ const function get_class_menu(instances: { Instance }, open_classes: () -> ()): 
 		})
 	end
 
-	table.insert(options, get_copy("Copy properties", "three-sliders-horizontal", { "properties" }))
+	const copies = {
+		get_copy("Everything", COPY_ICON),
+		get_copy("Properties", "three-sliders-horizontal", { "properties" }),
+	}
 
 	if next(first:GetAttributes()) ~= nil then
-		table.insert(options, get_copy("Copy attributes", "list-bulleted", { "attributes" }))
+		table.insert(copies, get_copy("Attributes", "list-bulleted", { "attributes" }))
 	end
 
 	if #first:GetTags() > 0 then
-		table.insert(options, get_copy("Copy tags", "tag", { "tags" }))
+		table.insert(copies, get_copy("Tags", "tag", { "tags" }))
 	end
 
-	table.insert(options, get_copy("Copy everything", COPY_ICON))
+	table.insert(options, { Text = "Copy", Icon = COPY_ICON, Group = "Copy", Options = copies })
 
+	const pasted = get_paste_option(instances)
 	if not pasted.Disabled then
+		pasted.Value = pasted.Activated
+		pasted.Group = "Copy"
 		table.insert(options, pasted)
 	end
 
-	return options
-end
-
-const function get_preset_menu(instances: { Instance }, apply: (preset: Presets.Preset) -> ()): { any }
-	const first = instances[1]
-	const near: { any } = {}
-	const others: { any } = {}
-	const similar = if first then Traits.get_similar(first.ClassName) else {}
-
-	for _, preset in Presets.list() do
-		const is_near = first ~= nil and (first.ClassName == preset.class or table.find(similar, preset.class) ~= nil)
-		table.insert(if is_near then near else others, {
-			Text = preset.name,
-			Icon = PluginFramework.getClassIcon(preset.class),
-			Group = if is_near then "Near" else "Others",
-			Disabled = first == nil,
-			Value = function()
-				apply(preset)
-			end,
-		})
-	end
-
-	const options = near
-	table.move(others, 1, #others, #options + 1, options)
-
 	table.insert(options, {
-		Text = "New preset...",
-		Icon = "plus-large",
-		Group = "Edit",
-		Disabled = first == nil,
-		Value = function()
-			PresetSheets.save(first, false)
-		end,
+		Text = "Presets",
+		Icon = "star",
+		Group = "Presets",
+		Options = get_preset_options(first, apply),
 	})
 
-	if first then
-		table.insert(options, {
-			Text = `Use for new {first.ClassName}s...`,
-			Icon = "star",
-			Group = "Edit",
-			Value = function()
-				PresetSheets.save(first, true)
-			end,
-		})
-	end
-
+	const default = Presets.get_default(first.ClassName)
 	table.insert(options, {
-		Text = "Manage presets...",
-		Icon = "pencil",
-		Group = "Edit",
+		Text = `For every new {first.ClassName}...`,
+		Icon = "circle-plus",
+		Group = "Presets",
 		Value = function()
-			PresetSheets.configuring(true)
+			if default then
+				PropertoSheets.editing(default.id)
+			else
+				PropertoSheets.create_preset(first, true)
+			end
 		end,
 	})
 
@@ -227,6 +226,22 @@ function PropertoPanel.render(self: any)
 	end)
 
 	const properties = PluginFramework.useInstanceProperties(selected, { UndoName = "Change property" })
+	const shown = fluid.derive(function(): { any }
+		const infos: { any } = (properties :: any)()
+		if PropertoSheets.shows_read_only() then
+			return infos
+		end
+
+		const editable = {}
+		for _, info in infos do
+			if info.Set then
+				table.insert(editable, info)
+			end
+		end
+
+		return editable
+	end)
+
 	const tags = PluginFramework.useInstanceTags(selected, { UndoName = "Change tags" })
 	const attributes = PluginFramework.useInstanceAttributes(selected, {
 		UndoName = "Change attribute",
@@ -237,12 +252,10 @@ function PropertoPanel.render(self: any)
 
 	const toasts = Elements.useToasts()
 	const menu_open = fluid.source(false)
-	const presets_open = fluid.source(false)
 	const comparing = fluid.source(false)
 	const classes_open = fluid.source(false)
 	const classes = fluid.source({} :: { any })
 	local class_button: GuiObject? = nil
-	local preset_button: GuiObject? = nil
 
 	const function is_comparing(): boolean
 		return comparing() and #listed() == 2
@@ -255,7 +268,7 @@ function PropertoPanel.render(self: any)
 		end
 	end
 
-	const applied: any = PresetSheets.applied:connect(apply_preset)
+	const applied: any = PropertoSheets.applied:connect(apply_preset)
 	fluid.cleanup(function()
 		applied:disconnect()
 	end)
@@ -303,37 +316,17 @@ function PropertoPanel.render(self: any)
 						create("UIFlexItem")({ FlexMode = Enum.UIFlexMode.Fill }),
 					} :: any
 				),
-				create("Frame")({
-					Name = "Presets",
-					LayoutOrder = 2,
-					Size = UDim2.fromOffset(24, 24),
-					BackgroundTransparency = 1,
-					fluid.action(function(instance)
-						preset_button = instance :: GuiObject
-					end),
-					Elements.IconButton({
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromScale(0.5, 0.5),
-						Icon = "paint-brush",
-						Tooltip = function()
-							return if presets_open() then "" else "Presets"
-						end,
-						Activated = function()
-							presets_open(true)
-						end,
-					}),
-				}),
 				Elements.IconButton({
-					LayoutOrder = 3,
+					LayoutOrder = 2,
 					Icon = "gear",
 					Tooltip = "Settings",
 					Activated = function()
-						PresetSheets.configuring(true)
+						PropertoSheets.configuring(true)
 					end,
 				}),
 				create("Frame")({
 					Name = "Class",
-					LayoutOrder = 4,
+					LayoutOrder = 3,
 					Size = UDim2.fromOffset(24, 24),
 					BackgroundTransparency = 1,
 					Visible = has_selection,
@@ -387,7 +380,7 @@ function PropertoPanel.render(self: any)
 				return not is_comparing()
 			end,
 			Elements.PropertyGrid({
-				Properties = properties,
+				Properties = shown,
 				Query = search,
 				EmptyText = "Select an instance",
 				MenuOptions = function(info)
@@ -467,24 +460,7 @@ function PropertoPanel.render(self: any)
 				end)
 			end),
 		}),
-		Elements.ContextMenu({
-			Open = presets_open,
-			Point = function()
-				return if preset_button
-					then preset_button.AbsolutePosition + preset_button.AbsoluteSize
-					else Vector2.zero
-			end,
-			Options = function()
-				return get_preset_menu(selected(), apply_preset)
-			end,
-			Activated = function(run: () -> ())
-				run()
-			end,
-			Dismissed = function()
-				presets_open(false)
-			end,
-		}),
-		PresetSheets.create(function()
+		PropertoSheets.create(function()
 			return selected()[1]
 		end),
 		Elements.ContextMenu({
@@ -495,7 +471,7 @@ function PropertoPanel.render(self: any)
 					else Vector2.zero
 			end,
 			Options = function()
-				return get_class_menu(selected(), open_classes)
+				return get_class_menu(selected(), open_classes, apply_preset)
 			end,
 			Activated = function(run: () -> ())
 				run()

@@ -14,7 +14,7 @@ const valueCodec = PluginFramework.valueCodec
 	@class Presets
 
 	properties, attributes and tags saved under a name, to give them to other instances in one
-	click. they are saved with the settings of the plugin, so every place has them
+	click, or to every new instance of a class. they are saved with the settings of the plugin, so every place has them
 ]=]
 const Presets = {}
 
@@ -40,21 +40,27 @@ export type Preset = {
 	properties: { [string]: any },
 	attributes: { [string]: any },
 	tags: { string },
+	is_default: boolean?,
 }
 
 --[ LIST ]--
 
 Presets.list = Settings.value("presets", {} :: { Preset })
-
---[=[
-	@within Presets
-	@prop defaults Source<{ Preset }>
-
-	what every new instance of a class gets, one for each class. see [NewInstances]
-]=]
-Presets.defaults = Settings.value("new_instances", {} :: { Preset })
+Presets.starting = Settings.value("new_instances", {} :: { Preset })
 
 const WORDS = 6
+
+if #fluid.untrack(Presets.starting) > 0 then
+	const list: { Preset } = table.clone(fluid.untrack(Presets.list) :: any)
+	for _, preset in fluid.untrack(Presets.starting) do
+		const moved = table.clone(preset)
+		moved.is_default = true
+		table.insert(list, moved)
+	end
+
+	Presets.list(list)
+	Presets.starting({})
+end
 
 const function encode_all(values: { [string]: any }): { [string]: any }
 	const encoded = {}
@@ -74,11 +80,8 @@ const function decode_all(saved: { [string]: any }): { [string]: any }
 	return values
 end
 
-const function make(name: string, class_name: string, set: Set): Preset
+const function make(set: Set): any
 	return {
-		id = HttpService:GenerateGUID(false),
-		name = name,
-		class = class_name,
 		properties = encode_all(set.properties),
 		attributes = encode_all(set.attributes),
 		tags = set.tags,
@@ -118,51 +121,129 @@ end
 
 --[=[
 	@within Presets
-	@function add
-	@param name string
-	@param class_name string
-	@param set Set
+	@function get
+	@param id string
+	@return Preset?
 ]=]
-function Presets.add(name: string, class_name: string, set: Set)
-	const list: { Preset } = table.clone(fluid.untrack(Presets.list) :: any)
-	table.insert(list, make(name, class_name, set))
+function Presets.get(id: string): Preset?
+	for _, preset in Presets.list() do
+		if preset.id == id then
+			return preset
+		end
+	end
+
+	return nil
+end
+
+--[=[
+	@within Presets
+	@function update
+	@param id string
+	@param changes { [string]: any }
+]=]
+function Presets.update(id: string, changes: { [string]: any })
+	const list = {}
+	for index, preset in fluid.untrack(Presets.list) do
+		if preset.id ~= id then
+			list[index] = preset
+			continue
+		end
+
+		const changed: any = table.clone(preset)
+		for key, value in changes do
+			changed[key] = value
+		end
+
+		list[index] = changed
+	end
+
 	Presets.list(list)
 end
 
 --[=[
 	@within Presets
-	@function remove_default
-	@param class_name string
+	@function add
+	@param instance Instance
+	@return string -- the id of the preset, which has what is not the default in `instance`
 ]=]
-function Presets.remove_default(class_name: string)
-	const list = {}
-	for _, preset in fluid.untrack(Presets.defaults) do
-		if preset.class ~= class_name then
-			table.insert(list, preset)
-		end
-	end
+function Presets.add(instance: Instance): string
+	const preset: Preset = make(Presets.get_savable(instance))
+	preset.id = HttpService:GenerateGUID(false)
+	preset.name = instance.Name
+	preset.class = instance.ClassName
 
-	Presets.defaults(list)
+	const list: { Preset } = table.clone(fluid.untrack(Presets.list) :: any)
+	table.insert(list, preset)
+	Presets.list(list)
+
+	return preset.id
+end
+
+--[=[
+	@within Presets
+	@function copy_from
+	@param id string
+	@param instance Instance
+
+	takes the values of `instance` instead of the ones it has
+]=]
+function Presets.copy_from(id: string, instance: Instance)
+	Presets.update(id, make(Presets.get_savable(instance)))
+end
+
+--[=[
+	@within Presets
+	@function get_value
+	@param id string
+	@param kind "properties" | "attributes"
+	@param name string
+	@return any
+]=]
+function Presets.get_value(id: string, kind: "properties" | "attributes", name: string): any
+	const preset: any = Presets.get(id)
+	const saved = if preset then preset[kind][name] else nil
+	return if saved ~= nil then valueCodec.decode(saved) else nil
+end
+
+--[=[
+	@within Presets
+	@function set_value
+	@param id string
+	@param kind "properties" | "attributes"
+	@param name string
+	@param value any -- `nil` takes it out of the preset
+]=]
+function Presets.set_value(id: string, kind: "properties" | "attributes", name: string, value: any)
+	const preset: any = fluid.untrack(function()
+		return Presets.get(id)
+	end)
+
+	if preset then
+		const values = table.clone(preset[kind])
+		values[name] = if value ~= nil then valueCodec.encode(value) else nil
+		Presets.update(id, { [kind] = values })
+	end
 end
 
 --[=[
 	@within Presets
 	@function set_default
-	@param class_name string
-	@param set Set
-
-	takes the place of the one this class had
+	@param id string
+	@param is_default boolean -- whether every new instance of its class gets it. a class has one at most
 ]=]
-function Presets.set_default(class_name: string, set: Set)
-	Presets.remove_default(class_name)
+function Presets.set_default(id: string, is_default: boolean)
+	fluid.untrack(function()
+		const preset = Presets.get(id)
+		for _, other in Presets.list() do
+			if preset and other.class == preset.class and other.is_default then
+				Presets.update(other.id, { is_default = false })
+			end
+		end
 
-	const list: { Preset } = table.clone(fluid.untrack(Presets.defaults) :: any)
-	table.insert(list, make(class_name, class_name, set))
-	table.sort(list, function(first: Preset, second: Preset): boolean
-		return first.class < second.class
+		Presets.update(id, { is_default = is_default })
+
+		return nil
 	end)
-
-	Presets.defaults(list)
 end
 
 --[=[
@@ -172,8 +253,8 @@ end
 	@return Preset?
 ]=]
 function Presets.get_default(class_name: string): Preset?
-	for _, preset in fluid.untrack(Presets.defaults) do
-		if preset.class == class_name then
+	for _, preset in fluid.untrack(Presets.list) do
+		if preset.is_default and preset.class == class_name then
 			return preset
 		end
 	end
@@ -207,23 +288,6 @@ function Presets.describe(preset: Preset): string
 	end
 
 	return if #words == 0 then "Nothing" else table.concat(words, ", ")
-end
-
---[=[
-	@within Presets
-	@function rename
-	@param id string
-	@param name string
-]=]
-function Presets.rename(id: string, name: string)
-	const list = {}
-	for index, preset in fluid.untrack(Presets.list) do
-		const copy = table.clone(preset)
-		copy.name = if copy.id == id then name else copy.name
-		list[index] = copy
-	end
-
-	Presets.list(list)
 end
 
 --[=[
