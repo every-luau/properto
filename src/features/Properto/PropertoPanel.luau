@@ -3,6 +3,9 @@
 const Selection = game:GetService("Selection")
 
 const Elements = require("@elements") :: any
+const CompareView = require("@features/Properto/CompareView")
+const PresetSheets = require("@features/Properto/PresetSheets")
+const Presets = require("@features/Properto/Presets")
 const get_tabs = require("@features/Properto/get_tabs")
 const PluginFramework = require("@framework")
 const fluid = require("@pkg/fluid")
@@ -134,6 +137,50 @@ const function get_class_menu(instances: { Instance }, open_classes: () -> ()): 
 	}
 end
 
+const function get_preset_menu(instances: { Instance }, apply: (preset: Presets.Preset) -> ()): { any }
+	const first = instances[1]
+	const near: { any } = {}
+	const others: { any } = {}
+	const similar = if first then Traits.get_similar(first.ClassName) else {}
+
+	for _, preset in Presets.list() do
+		const is_near = first ~= nil and (first.ClassName == preset.class or table.find(similar, preset.class) ~= nil)
+		table.insert(if is_near then near else others, {
+			Text = preset.name,
+			Icon = PluginFramework.getClassIcon(preset.class),
+			Group = if is_near then "Near" else "Others",
+			Disabled = first == nil,
+			Value = function()
+				apply(preset)
+			end,
+		})
+	end
+
+	const options = near
+	table.move(others, 1, #others, #options + 1, options)
+
+	table.insert(options, {
+		Text = "New preset...",
+		Icon = "plus-large",
+		Group = "Edit",
+		Disabled = first == nil,
+		Value = function()
+			PresetSheets.saved(first)
+		end,
+	})
+	table.insert(options, {
+		Text = "Manage presets...",
+		Icon = "pencil",
+		Group = "Edit",
+		Disabled = #options == 1,
+		Value = function()
+			PresetSheets.managing(true)
+		end,
+	})
+
+	return options
+end
+
 --[ PANEL ]--
 
 function PropertoPanel.render(self: any)
@@ -166,9 +213,23 @@ function PropertoPanel.render(self: any)
 
 	const toasts = Elements.useToasts()
 	const menu_open = fluid.source(false)
+	const presets_open = fluid.source(false)
+	const comparing = fluid.source(false)
 	const classes_open = fluid.source(false)
 	const classes = fluid.source({} :: { any })
 	local class_button: GuiObject? = nil
+	local preset_button: GuiObject? = nil
+
+	const function is_comparing(): boolean
+		return comparing() and #listed() == 2
+	end
+
+	const function apply_preset(preset: Presets.Preset)
+		const refused = Presets.apply(preset, fluid.untrack(selected))
+		if #refused > 0 then
+			toasts.Show({ Kind = "Warning", Text = `Studio refused {table.concat(refused, ", ")}` })
+		end
+	end
 
 	const function open_classes()
 		const first = selected()[1]
@@ -214,8 +275,28 @@ function PropertoPanel.render(self: any)
 					} :: any
 				),
 				create("Frame")({
-					Name = "Class",
+					Name = "Presets",
 					LayoutOrder = 2,
+					Size = UDim2.fromOffset(24, 24),
+					BackgroundTransparency = 1,
+					fluid.action(function(instance)
+						preset_button = instance :: GuiObject
+					end),
+					Elements.IconButton({
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+						Icon = "paint-brush",
+						Tooltip = function()
+							return if presets_open() then "" else "Presets"
+						end,
+						Activated = function()
+							presets_open(true)
+						end,
+					}),
+				}),
+				create("Frame")({
+					Name = "Class",
+					LayoutOrder = 3,
 					Size = UDim2.fromOffset(24, 24),
 					BackgroundTransparency = 1,
 					Visible = has_selection,
@@ -247,10 +328,13 @@ function PropertoPanel.render(self: any)
 			end,
 			Tabs = get_tabs(listed),
 			Value = function()
-				return focused() or get_tabs.ALL
+				return if is_comparing()
+					then get_tabs.COMPARE
+					else focused() or get_tabs.ALL
 			end,
 			Changed = function(value)
-				self.focused(if value == get_tabs.ALL then nil else value)
+				comparing(value == get_tabs.COMPARE)
+				self.focused(if type(value) == "string" then nil else value)
 			end,
 		}),
 		create("Frame")({
@@ -262,6 +346,9 @@ function PropertoPanel.render(self: any)
 				return UDim2.new(1, 0, 1, -get_top())
 			end,
 			BackgroundTransparency = 1,
+			Visible = function()
+				return not is_comparing()
+			end,
 			Elements.PropertyGrid({
 				Properties = properties,
 				Query = search,
@@ -321,6 +408,43 @@ function PropertoPanel.render(self: any)
 				}),
 			}),
 		}),
+		create("Frame")({
+			Name = "Comparison",
+			Position = function()
+				return UDim2.fromOffset(0, get_top())
+			end,
+			Size = function()
+				return UDim2.new(1, 0, 1, -get_top())
+			end,
+			BackgroundTransparency = 1,
+			Visible = is_comparing,
+			(fluid.for_values :: any)(function()
+				return if is_comparing() then { get_tabs.COMPARE } else {}
+			end, function()
+				return CompareView.create(function()
+					const pair = listed()
+					return pair[1], pair[2]
+				end)
+			end),
+		}),
+		Elements.ContextMenu({
+			Open = presets_open,
+			Point = function()
+				return if preset_button
+					then preset_button.AbsolutePosition + preset_button.AbsoluteSize
+					else Vector2.zero
+			end,
+			Options = function()
+				return get_preset_menu(selected(), apply_preset)
+			end,
+			Activated = function(run: () -> ())
+				run()
+			end,
+			Dismissed = function()
+				presets_open(false)
+			end,
+		}),
+		PresetSheets.create(),
 		Elements.ContextMenu({
 			Open = menu_open,
 			Point = function()

@@ -6,10 +6,12 @@ const fluid = require("@pkg/fluid")
 --[=[
 	@class get_tabs
 
-	the tabs of the selected instances, for a `NavBar`: one for all of them, then one each
+	the tabs of the selected instances, for a `NavBar`: one for all of them, then one each, and
+	with two of them one that compares them
 ]=]
 const get_tabs = {
 	ALL = "All",
+	COMPARE = "Compare",
 }
 
 --[ CONSTANTS ]--
@@ -42,9 +44,15 @@ return setmetatable(get_tabs, {
 			Icon = "four-squares-diamond-grid",
 		}
 
+		const compare: any = { Value = get_tabs.COMPARE, Text = "Compare", Icon = "two-arrows-left-right" }
+
 		return fluid.derive(function(): { any }
 			const list = { all }
 			const selected = instances()
+
+			if #selected == 2 then
+				table.insert(list, compare)
+			end
 
 			for index = 1, if #selected > 1 then math.min(#selected, MAX_TABS) else 0 do
 				table.insert(list, make_tab(selected[index]))

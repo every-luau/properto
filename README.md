@@ -10,6 +10,11 @@ A Properties window for Roblox Studio.
 - Copy one property, one attribute or all of them, and paste on other instances, here or in
   [Explora](https://github.com/every-luau/explora).
 - The icon of the class, at the top right, changes the class of what is selected.
+- Presets: the brush at the top right saves the properties, attributes and tags of an instance under a name.
+  Pick the preset to give them to everything that is selected, in any place.
+- Select two instances and open Compare to see only what is not the same. The arrow of a value gives it to
+  the other instance.
+- "Reset to default" gives the values of an instance you insert with Studio, not the old ones of `Instance.new`.
 - Press on a value and slide: the row you release on opens.
 - Search a name, `modified`, or a value such as `>10`.
 - With several instances selected, a tab for each one and a tab for all of them. Each change is one undo.
