@@ -3,6 +3,9 @@
 const Selection = game:GetService("Selection")
 
 const Elements = require("@elements") :: any
+const propertyRows = require("@elements/Utils/propertyRows")
+const textFocus = require("@elements/Utils/textFocus")
+const AnchorPosition = require("@features/Properto/AnchorPosition")
 const CompareView = require("@features/Properto/CompareView")
 const DefaultValuesSheets = require("@features/Properto/DefaultValuesSheets")
 const Presets = require("@features/Properto/Presets")
@@ -40,7 +43,7 @@ const PropertoPanel = {
 
 --[ CONSTANTS ]--
 
-const TOOLBAR_HEIGHT = 32
+const TOOLBAR_HEIGHT = Elements.Constants.ToolbarHeight
 const TABS_HEIGHT = 38
 const COPY_ICON = "two-stacked-squares"
 const PASTE_ICON = { Image = "rbxasset://studio_svg_textures/Shared/Clipboard/Dark/Standard/Paste.png", Tinted = true }
@@ -204,6 +207,14 @@ const function get_class_menu(instances: { Instance }, open_classes: () -> (), a
 	return options
 end
 
+const function change_property(instance: Instance, name: string, change: () -> ())
+	if name == "AnchorPoint" and instance:IsA("GuiObject") then
+		AnchorPosition.change(instance, change)
+	else
+		change()
+	end
+end
+
 --[ PANEL ]--
 
 function PropertoPanel.render(self: any)
@@ -225,7 +236,10 @@ function PropertoPanel.render(self: any)
 		return if instance then { instance } else listed()
 	end)
 
-	const properties = PluginFramework.useInstanceProperties(selected, { UndoName = "Change property" })
+	const properties = PluginFramework.useInstanceProperties(selected, {
+		UndoName = "Change property",
+		Change = change_property,
+	})
 	const shown = fluid.derive(function(): { any }
 		const infos: { any } = (properties :: any)()
 		if PropertoSheets.shows_read_only() then
@@ -319,16 +333,38 @@ function PropertoPanel.render(self: any)
 		return #selected() > 0
 	end
 
+	const select_all = PluginFramework.Studio.plugin:CreatePluginAction(
+		`{self.id}-select-all`,
+		"Properto: Select all the text",
+		"Selects all the text of the field you type in, or opens the one of the selected row",
+		"",
+		true
+	)
+	fluid.cleanup(
+		select_all.Triggered:Connect(function()
+			const window = if class_button
+				then class_button:FindFirstAncestorWhichIsA("PluginGui")
+				else nil
+
+			if not textFocus.selectAll() and window then
+				propertyRows.edit(window :: any)
+			end
+		end)
+	)
+
 	return {
 		finder.keys,
 		Elements.Toolbar(
 			{
-				Elements.Input(
+				Elements.SearchInput(
 					{
 						LayoutOrder = 1,
 						Size = UDim2.fromOffset(0, 24),
 						Icon = "magnifying-glass",
 						Placeholder = "Search, modified, >10...",
+						Suggest = function(text: string)
+							return PluginFramework.completeProperties(text, shown())
+						end,
 						Clearable = true,
 						Ref = finder.set_box,
 						Value = search,

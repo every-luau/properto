@@ -203,11 +203,14 @@ const function Editor(class_name: string, get_first: () -> Instance?)
 		Name = "Editor",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Elements.Input({
+		Elements.SearchInput({
 			Position = UDim2.fromOffset(PADDING, PADDING),
 			Size = UDim2.new(1, -PADDING * 2, 0, 24),
 			Icon = "magnifying-glass",
 			Placeholder = "Search, modified...",
+			Suggest = function(text: string)
+				return PluginFramework.completeProperties(text, infos())
+			end,
 			Clearable = true,
 			Value = search,
 			Changed = search,

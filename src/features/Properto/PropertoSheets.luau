@@ -1,6 +1,7 @@
 --!strict
 
 const Elements = require("@elements") :: any
+const AnchorPosition = require("@features/Properto/AnchorPosition")
 const DefaultValues = require("@features/Properto/DefaultValues")
 const DefaultValuesSheets = require("@features/Properto/DefaultValuesSheets")
 const Presets = require("@features/Properto/Presets")
@@ -77,6 +78,14 @@ const function get_settings(): { any }
 			Options = COLOR_FORMATS,
 			Get = Elements.colorFormat,
 			Set = Elements.colorFormat,
+		},
+		{
+			Name = "On a new AnchorPoint",
+			Description = "Keep Position does not touch Position, so the object moves on screen. Stay in place changes Position so that the object does not move. Match anchor writes it in Position: 0.5, 0 gives {0.5, 0}, {0, 0}.",
+			Category = "Interface",
+			Options = AnchorPosition.get_modes(),
+			Get = AnchorPosition.mode,
+			Set = AnchorPosition.mode,
 		},
 	}
 end
@@ -343,7 +352,7 @@ function PropertoSheets.create(get_first: () -> Instance?): { any }
 			pages = {
 				{
 					title = "Display",
-					description = "What the list shows and how colors are written",
+					description = "What the list shows and how values are written",
 					icon = "three-sliders-horizontal",
 					properties = get_settings,
 				},
